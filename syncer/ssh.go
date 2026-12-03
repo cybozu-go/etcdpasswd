@@ -2,11 +2,10 @@ package syncer
 
 import (
 	"bufio"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/cybozu-go/log"
 )
 
 func parseAuthorizedKeys(p string) ([]string, error) {
@@ -71,9 +70,7 @@ func savePubKeys(homedir string, uid, gid int, pubkeys []string) error {
 	// remove alternative file, if any.
 	err = os.Remove(filepath.Join(sshDir, "authorized_keys2"))
 	if err == nil {
-		log.Info("removed authorized_keys2", map[string]any{
-			"dir": sshDir,
-		})
+		slog.Info("removed authorized_keys2", "dir", sshDir)
 	}
 
 	f, err := os.CreateTemp(sshDir, ".gp")

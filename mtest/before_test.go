@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybozu-go/log"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 )
@@ -20,8 +19,6 @@ func RunBeforeSuite() {
 
 	SetDefaultEventuallyPollingInterval(time.Second)
 	SetDefaultEventuallyTimeout(time.Minute)
-
-	log.DefaultLogger().SetThreshold(log.LvError)
 
 	err := prepareSSHClients(host1, host2, host3)
 	Expect(err).NotTo(HaveOccurred())

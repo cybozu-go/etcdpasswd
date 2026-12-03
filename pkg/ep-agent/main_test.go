@@ -1,10 +1,34 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestCheckStopped(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	if err := checkStopped(ctx, "watcher", nil); err == nil {
+		t.Fatal("expected error on unexpected stop")
+	}
+
+	cancel()
+
+	if err := checkStopped(ctx, "watcher", context.Canceled); err != nil {
+		t.Fatal(err)
+	}
+
+	want := errors.New("processing failed")
+	if err := checkStopped(ctx, "watcher", want); !errors.Is(err, want) {
+		t.Fatalf("got %v, want %v", err, want)
+	}
+}
 
 func TestLoadConfig(t *testing.T) {
 	t.Parallel()
