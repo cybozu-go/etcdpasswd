@@ -2,7 +2,6 @@ package mtest
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -11,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/cybozu-go/well"
 	. "github.com/onsi/gomega"
 	"golang.org/x/crypto/ssh"
+	"golang.org/x/sync/errgroup"
 )
 
 const (
@@ -116,11 +115,10 @@ func parsePrivateKey(keyPath string) (ssh.Signer, error) {
 }
 
 func stopEtcd() error {
-	env := well.NewEnvironment(context.Background())
+	var g errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		g.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -128,16 +126,14 @@ func stopEtcd() error {
 			return sess.Run("sudo systemctl stop my-etcd.service; sudo rm -rf /home/ubuntu/default.etcd")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return g.Wait()
 }
 
 func runEtcd() error {
-	env := well.NewEnvironment(context.Background())
+	var g errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		g.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -145,16 +141,14 @@ func runEtcd() error {
 			return sess.Run("sudo systemd-run --unit=my-etcd.service /opt/bin/etcd --listen-client-urls=http://0.0.0.0:2379 --advertise-client-urls=http://localhost:2379 --data-dir /home/ubuntu/default.etcd")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return g.Wait()
 }
 
 func stopEPAgent() error {
-	env := well.NewEnvironment(context.Background())
+	var g errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		g.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -163,16 +157,14 @@ func stopEPAgent() error {
 			return nil // Ignore error if ep-agent was not running
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return g.Wait()
 }
 
 func runEPAgent() error {
-	env := well.NewEnvironment(context.Background())
+	var g errgroup.Group
 	for _, host := range []string{host1, host2, host3} {
-		host2 := host
-		env.Go(func(ctx context.Context) error {
-			sess, err := sshClients[host2].client.NewSession()
+		g.Go(func() error {
+			sess, err := sshClients[host].client.NewSession()
 			if err != nil {
 				return err
 			}
@@ -180,8 +172,7 @@ func runEPAgent() error {
 			return sess.Run("sudo systemd-run --unit=ep-agent.service /opt/bin/ep-agent")
 		})
 	}
-	env.Stop()
-	return env.Wait()
+	return g.Wait()
 }
 
 func execAt(host string, args ...string) (stdout, stderr []byte, e error) {

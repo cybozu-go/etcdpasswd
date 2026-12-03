@@ -8,7 +8,7 @@ ConditionPathExists=/etc/etcdpasswd/config.yml
 Type=simple
 Restart=on-failure
 RestartForceExitStatus=SIGPIPE
-ExecStart=/usr/sbin/ep-agent -logformat json
+ExecStart=/usr/sbin/ep-agent
 
 [Install]
 WantedBy=multi-user.target

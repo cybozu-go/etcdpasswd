@@ -5,6 +5,13 @@ This project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Remove dependencies on cybozu-go/well and cybozu-go/log.
+- Change the ep-agent JSON log format to use log/slog.
+- Remove the legacy logging options.
+- Remove the signal cancellation delay and the CANCELLATION_DELAY_SECONDS environment variable.
+
 ## [1.5.1] - 2026-11-12
 
 ### Changed

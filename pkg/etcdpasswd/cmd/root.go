@@ -4,8 +4,6 @@ import (
 	"os"
 
 	"github.com/cybozu-go/etcdutil"
-	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
 	"github.com/spf13/cobra"
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"sigs.k8s.io/yaml"
@@ -45,11 +43,6 @@ var rootCmd = &cobra.Command{
 		// without this, each subcommand's RunE would display usage text.
 		cmd.SilenceUsage = true
 
-		err := well.LogConfig{}.Apply()
-		if err != nil {
-			return err
-		}
-
 		cfg, err := loadConfig(cfgFile)
 		if err != nil {
 			return err
@@ -78,7 +71,8 @@ var rootCmd = &cobra.Command{
 // This is called by main.main(). It only needs to happen once to the rootCmd.
 func Execute() {
 	if err := rootCmd.Execute(); err != nil {
-		log.ErrorExit(err)
+		// cobra has already printed the error to stderr.
+		os.Exit(1)
 	}
 }
 
