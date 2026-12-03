@@ -2,9 +2,9 @@ package agent
 
 import (
 	"context"
+	"log/slog"
 	"sync/atomic"
 
-	"github.com/cybozu-go/log"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/cybozu-go/etcdpasswd"
@@ -64,9 +64,7 @@ func (a *Agent) StartUpdater(ctx context.Context, updateCh <-chan struct{}) erro
 		select {
 		case <-updateCh:
 			rev := a.rev.Load()
-			log.Info("start sync", map[string]any{
-				"rev": rev,
-			})
+			slog.Info("start sync", "rev", rev)
 
 			db, err := etcdpasswd.GetDatabase(ctx, a.Client, rev)
 			if err != nil {
@@ -77,9 +75,7 @@ func (a *Agent) StartUpdater(ctx context.Context, updateCh <-chan struct{}) erro
 				return err
 			}
 
-			log.Info("finish sync", map[string]any{
-				"rev": rev,
-			})
+			slog.Info("finish sync", "rev", rev)
 		case <-ctx.Done():
 			return nil
 		}

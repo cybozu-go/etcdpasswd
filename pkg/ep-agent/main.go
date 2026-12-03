@@ -2,13 +2,16 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/cybozu-go/etcdutil"
-	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
+	"golang.org/x/sync/errgroup"
 	"sigs.k8s.io/yaml"
 
 	"github.com/cybozu-go/etcdpasswd"
@@ -44,23 +47,36 @@ func loadConfig(p string) (*agentConfig, error) {
 
 func main() {
 	flag.Parse()
-	if err := (well.LogConfig{}).Apply(); err != nil {
-		log.ErrorExit(err)
-	}
 
 	if *flgVersion {
 		fmt.Println(etcdpasswd.Version)
 		os.Exit(0)
 	}
 
+	// Logs are always written to stderr in JSON format.
+	// Log files are managed by systemd-journald.
+	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stderr, nil)))
+
+	if err := run(); err != nil {
+		slog.Error(err.Error())
+		os.Exit(1)
+	}
+}
+
+// run runs ep-agent until it receives SIGINT or SIGTERM, or until it fails.
+// It returns nil if ep-agent is stopped by a signal.
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
 	cfg, err := loadConfig(*flgConfigPath)
 	if err != nil {
-		log.ErrorExit(err)
+		return err
 	}
 
 	etcd, err := etcdutil.NewClient(cfg.Config)
 	if err != nil {
-		log.ErrorExit(err)
+		return err
 	}
 	defer etcd.Close()
 
@@ -71,23 +87,47 @@ func main() {
 	case "dummy":
 		sc = syncer.NewDummySyncer()
 	default:
-		fmt.Fprintln(os.Stderr, "no such syncer: "+*flgSyncer)
-		os.Exit(1)
+		return errors.New("no such syncer: " + *flgSyncer)
 	}
 
-	agent := agent.Agent{Client: etcd, Syncer: sc, KeepSupplementaryGroups: cfg.KeepSupplementaryGroups}
+	a := &agent.Agent{Client: etcd, Syncer: sc, KeepSupplementaryGroups: cfg.KeepSupplementaryGroups}
+	if err := runAgent(ctx, a); err != nil {
+		return err
+	}
 
+	slog.Info("stopped", "cause", context.Cause(ctx))
+	return nil
+}
+
+// runAgent runs the watcher and the updater of a until ctx is canceled or either of them fails.
+// If one of them fails, the other is canceled, and runAgent waits for both of them to finish.
+// It returns nil if they are stopped by the cancellation of ctx.
+func runAgent(ctx context.Context, a *agent.Agent) error {
+	g, ctx := errgroup.WithContext(ctx)
 	updateCh := make(chan struct{}, 1)
-	well.Go(func(ctx context.Context) error {
-		return agent.StartWatching(ctx, updateCh)
+	g.Go(func() error {
+		return checkStopped(ctx, "watcher", a.StartWatching(ctx, updateCh))
 	})
-	well.Go(func(ctx context.Context) error {
-		return agent.StartUpdater(ctx, updateCh)
+	g.Go(func() error {
+		return checkStopped(ctx, "updater", a.StartUpdater(ctx, updateCh))
 	})
-	well.Stop()
+	return g.Wait()
+}
 
-	err = well.Wait()
-	if err != nil && !well.IsSignaled(err) {
-		log.ErrorExit(err)
+// checkStopped checks err returned from the watcher or the updater named name.
+//
+// An error caused by the cancellation of ctx is not a failure, so it is converted to nil.
+// This makes errgroup return the actual failure even if the failure races with the
+// cancellation by a signal.
+//
+// Returning before ctx is canceled is a failure even if err is nil, because errgroup
+// cancels the other goroutine only when a goroutine returns a non-nil error.
+func checkStopped(ctx context.Context, name string, err error) error {
+	if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+		return nil
 	}
+	if ctx.Err() == nil && err == nil {
+		return fmt.Errorf("%s stopped unexpectedly", name)
+	}
+	return err
 }

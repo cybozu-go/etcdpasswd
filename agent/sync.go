@@ -2,9 +2,8 @@ package agent
 
 import (
 	"context"
+	"log/slog"
 	"sort"
-
-	"github.com/cybozu-go/log"
 
 	"github.com/cybozu-go/etcdpasswd"
 )
@@ -43,9 +42,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 		if err != nil {
 			return err
 		}
-		log.Info("locked password", map[string]any{
-			"user": name,
-		})
+		slog.Info("locked password", "user", name)
 	}
 
 	// remove users
@@ -61,10 +58,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 		if err != nil {
 			return err
 		}
-		log.Info("removed a user", map[string]any{
-			"user": name,
-			"uid":  lu.UID,
-		})
+		slog.Info("removed a user", "user", name, "uid", lu.UID)
 	}
 
 	// remove groups
@@ -80,10 +74,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 		if err != nil {
 			return err
 		}
-		log.Info("removed a group", map[string]any{
-			"group": name,
-			"gid":   lg.GID,
-		})
+		slog.Info("removed a group", "group", name, "gid", lg.GID)
 	}
 
 	// add groups
@@ -104,20 +95,14 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("removed a group", map[string]any{
-				"group": lg.Name,
-				"gid":   lg.GID,
-			})
+			slog.Info("removed a group", "group", lg.Name, "gid", lg.GID)
 		}
 
 		err = sc.AddGroup(ctx, g)
 		if err != nil {
 			return err
 		}
-		log.Info("added a group", map[string]any{
-			"group": g.Name,
-			"gid":   g.GID,
-		})
+		slog.Info("added a group", "group", g.Name, "gid", g.GID)
 	}
 
 	// add or update users
@@ -138,28 +123,20 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("removed a user", map[string]any{
-				"user": lu.Name,
-				"uid":  lu.UID,
-			})
+			slog.Info("removed a user", "user", lu.Name, "uid", lu.UID)
 		}
 
 		err = sc.AddUser(ctx, u)
 		if err != nil {
 			return err
 		}
-		log.Info("added a user", map[string]any{
-			"user": u.Name,
-			"uid":  u.UID,
-		})
+		slog.Info("added a user", "user", u.Name, "uid", u.UID)
 		if len(u.PubKeys) > 0 {
 			err = sc.SetPubKeys(ctx, u.Name, u.PubKeys)
 			if err != nil {
 				return err
 			}
-			log.Info("install public keys", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("install public keys", "user", u.Name)
 		}
 		continue
 
@@ -169,9 +146,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("updated display name", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("updated display name", "user", u.Name)
 		}
 
 		if lu.Group != u.Group {
@@ -179,9 +154,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("updated primary group", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("updated primary group", "user", u.Name)
 		}
 
 		if !keepSupplementaryGroups && !equalStringSlice(lu.Groups, u.Groups) {
@@ -189,9 +162,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("updated supplementary groups", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("updated supplementary groups", "user", u.Name)
 		}
 
 		if lu.Shell != u.Shell {
@@ -199,9 +170,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("updated shell", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("updated shell", "user", u.Name)
 		}
 
 		if !equalStringSlice(lu.PubKeys, u.PubKeys) {
@@ -209,9 +178,7 @@ func synchronize(ctx context.Context, db *etcdpasswd.Database, sc etcdpasswd.Syn
 			if err != nil {
 				return err
 			}
-			log.Info("updated public keys", map[string]any{
-				"user": u.Name,
-			})
+			slog.Info("updated public keys", "user", u.Name)
 		}
 	}
 
