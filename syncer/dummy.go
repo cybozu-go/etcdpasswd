@@ -3,10 +3,9 @@ package syncer
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"os/user"
 	"strconv"
-
-	"github.com/cybozu-go/log"
 
 	"github.com/cybozu-go/etcdpasswd"
 )
@@ -164,9 +163,7 @@ func (s *DummySyncer) SetPubKeys(ctx context.Context, name string, pubkeys []str
 // LockPassword implements etcdpasswd.Syncer interface.
 func (s *DummySyncer) LockPassword(ctx context.Context, name string) error {
 	if _, ok := s.users[name]; ok {
-		log.Warn("dummy: lock password", map[string]any{
-			"user": name,
-		})
+		slog.Warn("dummy: lock password", "user", name)
 	}
 	return nil
 }

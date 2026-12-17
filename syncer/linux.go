@@ -1,16 +1,29 @@
 package syncer
 
 import (
-	"context"
+	"errors"
+	"fmt"
+	"os/exec"
 	"os/user"
 	"strconv"
 	"strings"
 
-	"github.com/cybozu-go/log"
-	"github.com/cybozu-go/well"
-
 	"github.com/cybozu-go/etcdpasswd"
 )
+
+// runCommand runs a command without a context so cancellation cannot interrupt
+// changes to users or groups. Errors include the command, arguments, and stderr.
+func runCommand(name string, args ...string) ([]byte, error) {
+	out, err := exec.Command(name, args...).Output()
+	if err != nil {
+		var ee *exec.ExitError
+		if errors.As(err, &ee) && len(ee.Stderr) > 0 {
+			return nil, fmt.Errorf("command %s %q failed: %w: stderr: %s", name, args, err, strings.TrimSpace(string(ee.Stderr)))
+		}
+		return nil, fmt.Errorf("command %s %q failed: %w", name, args, err)
+	}
+	return out, nil
+}
 
 func gid2Name(gid string) string {
 	g, err := user.LookupGroupId(gid)
@@ -46,9 +59,7 @@ func makeUser(uu *user.User) (*etcdpasswd.User, error) {
 	}
 	u.Groups = gnames
 
-	c := well.CommandContext(context.Background(), "getent", "passwd", uu.Username)
-	c.Severity = log.LvDebug
-	out, err := c.Output()
+	out, err := runCommand("getent", "passwd", uu.Username)
 	if err != nil {
 		return nil, err
 	}

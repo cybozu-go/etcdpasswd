@@ -1,12 +1,12 @@
 package etcdpasswd
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"testing"
 
 	"github.com/cybozu-go/etcdutil"
-	"github.com/cybozu-go/log"
 )
 
 const (
@@ -17,13 +17,13 @@ const (
 func testMain(m *testing.M) int {
 	ci := os.Getenv("CI") == "true"
 	if ci {
-		code := m.Run()
-		os.Exit(code)
+		return m.Run()
 	}
 
 	etcdPath, err := os.MkdirTemp("", "etcdpasswd-test")
 	if err != nil {
-		log.ErrorExit(err)
+		fmt.Fprintln(os.Stderr, err)
+		return 1
 	}
 
 	cmd := exec.Command("etcd",
@@ -37,7 +37,9 @@ func testMain(m *testing.M) int {
 	cmd.Stderr = os.Stderr
 	err = cmd.Start()
 	if err != nil {
-		log.ErrorExit(err)
+		fmt.Fprintln(os.Stderr, err)
+		os.RemoveAll(etcdPath)
+		return 1
 	}
 	defer func() {
 		_ = cmd.Process.Kill()

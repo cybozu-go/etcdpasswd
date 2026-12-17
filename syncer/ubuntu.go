@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/cybozu-go/well"
-
 	"github.com/cybozu-go/etcdpasswd"
 )
 
@@ -62,8 +60,8 @@ func (s UbuntuSyncer) AddUser(ctx context.Context, u *etcdpasswd.User) error {
 	}
 	args = append(args, u.Name)
 
-	// use background context to ignore cancellation.
-	return well.CommandContext(context.Background(), "useradd", args...).Run()
+	_, err = runCommand("useradd", args...)
+	return err
 }
 
 // RemoveUser implements etcdpasswd.Syncer interface.
@@ -73,12 +71,13 @@ func (s UbuntuSyncer) RemoveUser(ctx context.Context, name string) error {
 		return err
 	}
 
-	// use background context to ignore cancellation.
-	return well.CommandContext(context.Background(), "userdel", "-f", "-r", name).Run()
+	_, err = runCommand("userdel", "-f", "-r", name)
+	return err
 }
 
 func userMod(args ...string) error {
-	return well.CommandContext(context.Background(), "usermod", args...).Run()
+	_, err := runCommand("usermod", args...)
+	return err
 }
 
 // SetDisplayName implements etcdpasswd.Syncer interface.
@@ -132,9 +131,8 @@ func (s UbuntuSyncer) AddGroup(ctx context.Context, g etcdpasswd.Group) error {
 		return errors.New("group exists: " + g.Name)
 	}
 
-	// use background context to ignore cancellation.
-	return well.CommandContext(context.Background(),
-		"groupadd", "-g", strconv.Itoa(g.GID), g.Name).Run()
+	_, err = runCommand("groupadd", "-g", strconv.Itoa(g.GID), g.Name)
+	return err
 }
 
 // RemoveGroup implements etcdpasswd.Syncer interface.
@@ -144,6 +142,6 @@ func (s UbuntuSyncer) RemoveGroup(ctx context.Context, name string) error {
 		return err
 	}
 
-	// use background context to ignore cancellation.
-	return well.CommandContext(context.Background(), "groupdel", name).Run()
+	_, err = runCommand("groupdel", name)
+	return err
 }

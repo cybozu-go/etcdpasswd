@@ -29,10 +29,6 @@ linters:
               desc: stdlib html/template must not be used
             - pkg: ^log$
               desc: log must not be used
-    errcheck:
-      exclude-functions:
-        - github.com/cybozu-go/log.Info
-        - github.com/cybozu-go/log.Warn
 formatters:
   enable:
     - gofumpt
